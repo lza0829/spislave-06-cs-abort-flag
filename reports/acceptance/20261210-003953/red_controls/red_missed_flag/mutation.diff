@@ -1,0 +1,11 @@
+--- rtl/spi_slave.v (fixed)
++++ mutation:red_missed_flag
+@@ -105,7 +105,7 @@
+                         end
+                     end
+                     regs[4] <= regs[4] + 8'd1;
+-                end else if (half_event) begin
++                end else if (1'b0) begin
+                     // 进行中抬片选：留下粘住的半截标志（bit0）。
+                     regs[5] <= regs[5] | 8'h01;
+                 end

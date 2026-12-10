@@ -1,0 +1,43 @@
+{
+  "编号": "red_missed_flag",
+  "标题": "半截标志被屏蔽：进行中抬片选不亮",
+  "缺陷": "half_event 分支的标志置位被替换为 1'b0，半截痕迹永远留不下",
+  "生成时刻": "2026-12-10T00:39:58.937+08:00",
+  "耗时毫秒": 264.5,
+  "编译返回码": 0,
+  "仿真返回码": 0,
+  "摘要": {
+    "测试台失败": 10,
+    "半截脉冲": [
+      2,
+      1,
+      0,
+      0
+    ],
+    "末态标志": "00",
+    "末态数据": "B5"
+  },
+  "CHK失败项": [
+    "G0-S2-half-flag-and-event",
+    "G0-S3-sticky-half-still-there",
+    "B02-G0-S3-write-read-after-half",
+    "G0-S4-half-flag-and-event",
+    "G0-S5-half-remains-sticky",
+    "ALIGN-G0-flag-page-vs-spi",
+    "B05-G1-half-flag-set",
+    "G1-S3-sticky-half",
+    "ALIGN-G1-flag-page-vs-spi",
+    "B16-G0-trace-survives-gear2"
+  ],
+  "关键红行": [
+    "MARK KEEP gear=0 after_gear=2 fl=00 data=33 beat=2448 result=FAIL",
+    "MARK CHK item=B16-G0-trace-survives-gear2 result=FAIL beat=2448 fl=00 busy=0 miso=0"
+  ],
+  "红态可区分": true,
+  "证据文件": [
+    "run.log",
+    "mutation.diff",
+    "compile.log",
+    "meta.json"
+  ]
+}

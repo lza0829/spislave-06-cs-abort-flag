@@ -1,0 +1,35 @@
+{
+  "编号": "red_collision",
+  "标题": "同拍碰撞退化：末位与片选同拍按半截处理且丢写",
+  "缺陷": "复刻旧 RTL 缺陷：关闭碰撞提交路径，half_event 不再排除末位同拍",
+  "生成时刻": "2026-12-10T00:40:00.183+08:00",
+  "耗时毫秒": 282.0,
+  "编译返回码": 0,
+  "仿真返回码": 0,
+  "摘要": {
+    "测试台失败": 2,
+    "半截脉冲": [
+      3,
+      1,
+      0,
+      0
+    ],
+    "末态标志": "01",
+    "末态数据": "33"
+  },
+  "CHK失败项": [
+    "NEG-COLLISION-complete-no-half-event",
+    "COLLISION-final-byte-committed"
+  ],
+  "关键红行": [
+    "MARK COLLISION gear=0 val=B5 beat=2549 hp_delta=1 fl_after=01 data=33 busy=0 miso=0 result=FAIL",
+    "MARK CHK item=NEG-COLLISION-complete-no-half-event result=FAIL beat=2549 fl=01 busy=0 miso=0"
+  ],
+  "红态可区分": true,
+  "证据文件": [
+    "run.log",
+    "mutation.diff",
+    "compile.log",
+    "meta.json"
+  ]
+}

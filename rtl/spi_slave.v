@@ -1,5 +1,13 @@
 // SPI 从设备（系统时钟域）：片选采样 → 移位装帧 → 寄存器读写
 // CPOL/CPHA 决定采样边与更新边；身份寄存器只读
+//
+// 半截交易口径（06-cs-abort-flag）：
+//   1. 片选在两字节装帧（命令+数据）走完之前抬起 → 产生一次 half_event，
+//      置标志寄存器 bit0（0x01，粘住，仅复位清除），并立即收口：
+//      state 回 IDLE、bit_cnt 清零、busy 拉低、miso 拉低、状态格清零。
+//   2. 完整收口的交易（数据末位已采样并提交）即使片选恰在同一拍抬起，
+//      也按完整交易处理：正常写格/计数，绝不置半截标志。
+//   3. 半截途中的不完整字节只存在于移位寄存器，绝不提交进 regs 墙面格。
 module spi_slave #(
     parameter CPOL = 0,
     parameter CPHA = 0,
@@ -45,6 +53,12 @@ module spi_slave #(
     wire [2:0] addr_idx = sample_byte[2:0];
     wire [2:0] write_idx = addr[2:0];
 
+    // 数据字节第 8 个采样位恰在本拍：两字节装帧完整收口。
+    wire data_last_sample = sample_edge && (bit_cnt == 3'd7) && (state == ST_DATA);
+    // 进行中（命令/数据未走完）片选抬起，且不是“末位同拍完整收口”：半截事件。
+    // 该脉冲与标志置位、线态片选沿、节拍段落在同一 clk 拍成立，供对拍闸核对。
+    wire half_event = cs_rise && !data_last_sample && (state != ST_IDLE);
+
     assign reg_id     = regs[0];
     assign reg_status = regs[1];
     assign reg_ctrl   = regs[2];
@@ -79,8 +93,23 @@ module spi_slave #(
             cs_q <= cs_n;
 
             if (cs_rise) begin
-                if (state != ST_IDLE)
+                if (data_last_sample) begin
+                    // 末位采样与片选抬起同拍：按完整交易提交，不得记半截、不得丢写。
+                    if (is_write) begin
+                        if (addr == 7'd0 || addr >= REG_N) begin
+                            regs[5] <= regs[5] | 8'h02;
+                        end else begin
+                            regs[write_idx] <= sample_byte;
+                            if (addr == 7'd3)
+                                regs[6] <= sample_byte;
+                        end
+                    end
+                    regs[4] <= regs[4] + 8'd1;
+                end else if (half_event) begin
+                    // 进行中抬片选：留下粘住的半截标志（bit0）。
                     regs[5] <= regs[5] | 8'h01;
+                end
+                // 无论完整还是半截，片选释放后统一收口：忙灯灭、串出安静。
                 state <= ST_IDLE;
                 bit_cnt <= 3'd0;
                 busy <= 1'b0;
@@ -114,6 +143,8 @@ module spi_slave #(
                                     sh_out <= 8'h00;
                                 end
                             end else if (state == ST_DATA) begin
+                                // 只有凑满 8 个数据位才提交；中途抬片选走 cs_rise 分支，
+                                // 不完整字节停在 sh_in，永远不会写进寄存器格。
                                 if (is_write) begin
                                     if (addr == 7'd0 || addr >= REG_N) begin
                                         regs[5] <= regs[5] | 8'h02;

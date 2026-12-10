@@ -1,0 +1,45 @@
+{
+  "编号": "red_false_half",
+  "标题": "完整交易误记半截：任意片选抬起都算半截",
+  "缺陷": "half_event 退化为 cs_rise，完整读写后也点亮 bit0",
+  "生成时刻": "2026-12-10T00:39:59.342+08:00",
+  "耗时毫秒": 292.4,
+  "编译返回码": 0,
+  "仿真返回码": 0,
+  "摘要": {
+    "测试台失败": 12,
+    "半截脉冲": [
+      10,
+      6,
+      2,
+      0
+    ],
+    "末态标志": "01",
+    "末态数据": "B5"
+  },
+  "CHK失败项": [
+    "G0-S1-complete-no-half",
+    "G0-S2-half-flag-and-event",
+    "G0-S3-sticky-half-still-there",
+    "B02-G0-S3-write-read-after-half",
+    "G0-S4-half-flag-and-event",
+    "G0-S5-half-remains-sticky",
+    "G1-S1-complete-no-half",
+    "B05-G1-half-flag-set",
+    "G1-S3-sticky-half",
+    "G2-spot-clean-complete",
+    "B16-G0-half-event-count-unchanged",
+    "NEG-COLLISION-complete-no-half-event"
+  ],
+  "关键红行": [
+    "MARK CHK item=G0-S1-complete-no-half result=FAIL beat=1044 fl=01 busy=0 miso=0",
+    "MARK COLLISION gear=0 val=B5 beat=2549 hp_delta=1 fl_after=01 data=b5 busy=0 miso=0 result=FAIL"
+  ],
+  "红态可区分": true,
+  "证据文件": [
+    "run.log",
+    "mutation.diff",
+    "compile.log",
+    "meta.json"
+  ]
+}

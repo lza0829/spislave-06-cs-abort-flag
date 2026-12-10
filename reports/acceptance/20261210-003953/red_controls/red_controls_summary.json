@@ -1,0 +1,165 @@
+{
+  "生成时刻": "2026-12-10T00:40:00.480+08:00",
+  "变异数": 4,
+  "全部可区分红态": true,
+  "变异": [
+    {
+      "编号": "red_missed_flag",
+      "标题": "半截标志被屏蔽：进行中抬片选不亮",
+      "缺陷": "half_event 分支的标志置位被替换为 1'b0，半截痕迹永远留不下",
+      "生成时刻": "2026-12-10T00:39:58.937+08:00",
+      "耗时毫秒": 264.5,
+      "编译返回码": 0,
+      "仿真返回码": 0,
+      "摘要": {
+        "测试台失败": 10,
+        "半截脉冲": [
+          2,
+          1,
+          0,
+          0
+        ],
+        "末态标志": "00",
+        "末态数据": "B5"
+      },
+      "CHK失败项": [
+        "G0-S2-half-flag-and-event",
+        "G0-S3-sticky-half-still-there",
+        "B02-G0-S3-write-read-after-half",
+        "G0-S4-half-flag-and-event",
+        "G0-S5-half-remains-sticky",
+        "ALIGN-G0-flag-page-vs-spi",
+        "B05-G1-half-flag-set",
+        "G1-S3-sticky-half",
+        "ALIGN-G1-flag-page-vs-spi",
+        "B16-G0-trace-survives-gear2"
+      ],
+      "关键红行": [
+        "MARK KEEP gear=0 after_gear=2 fl=00 data=33 beat=2448 result=FAIL",
+        "MARK CHK item=B16-G0-trace-survives-gear2 result=FAIL beat=2448 fl=00 busy=0 miso=0"
+      ],
+      "红态可区分": true,
+      "证据文件": [
+        "run.log",
+        "mutation.diff",
+        "compile.log",
+        "meta.json"
+      ]
+    },
+    {
+      "编号": "red_false_half",
+      "标题": "完整交易误记半截：任意片选抬起都算半截",
+      "缺陷": "half_event 退化为 cs_rise，完整读写后也点亮 bit0",
+      "生成时刻": "2026-12-10T00:39:59.342+08:00",
+      "耗时毫秒": 292.4,
+      "编译返回码": 0,
+      "仿真返回码": 0,
+      "摘要": {
+        "测试台失败": 12,
+        "半截脉冲": [
+          10,
+          6,
+          2,
+          0
+        ],
+        "末态标志": "01",
+        "末态数据": "B5"
+      },
+      "CHK失败项": [
+        "G0-S1-complete-no-half",
+        "G0-S2-half-flag-and-event",
+        "G0-S3-sticky-half-still-there",
+        "B02-G0-S3-write-read-after-half",
+        "G0-S4-half-flag-and-event",
+        "G0-S5-half-remains-sticky",
+        "G1-S1-complete-no-half",
+        "B05-G1-half-flag-set",
+        "G1-S3-sticky-half",
+        "G2-spot-clean-complete",
+        "B16-G0-half-event-count-unchanged",
+        "NEG-COLLISION-complete-no-half-event"
+      ],
+      "关键红行": [
+        "MARK CHK item=G0-S1-complete-no-half result=FAIL beat=1044 fl=01 busy=0 miso=0",
+        "MARK COLLISION gear=0 val=B5 beat=2549 hp_delta=1 fl_after=01 data=b5 busy=0 miso=0 result=FAIL"
+      ],
+      "红态可区分": true,
+      "证据文件": [
+        "run.log",
+        "mutation.diff",
+        "compile.log",
+        "meta.json"
+      ]
+    },
+    {
+      "编号": "red_partial_write",
+      "标题": "半截字节改写墙面格：未凑满 8 位也提交",
+      "缺陷": "数据位移位的未满位分支额外提交 sample_byte 进寄存器",
+      "生成时刻": "2026-12-10T00:39:59.770+08:00",
+      "耗时毫秒": 270.4,
+      "编译返回码": 0,
+      "仿真返回码": 0,
+      "摘要": {
+        "测试台失败": 4,
+        "半截脉冲": [
+          2,
+          1,
+          0,
+          0
+        ],
+        "末态标志": "01",
+        "末态数据": "B5"
+      },
+      "CHK失败项": [
+        "B04-id-protect-flag",
+        "NEG-G0-S2-partial-byte-no-write",
+        "NEG-G1-S2-partial-byte-no-write"
+      ],
+      "关键红行": [
+        "MARK CHK item=NEG-G0-S2-partial-byte-no-write result=FAIL beat=1117 fl=01 busy=0 miso=0"
+      ],
+      "红态可区分": true,
+      "证据文件": [
+        "run.log",
+        "mutation.diff",
+        "compile.log",
+        "meta.json"
+      ]
+    },
+    {
+      "编号": "red_collision",
+      "标题": "同拍碰撞退化：末位与片选同拍按半截处理且丢写",
+      "缺陷": "复刻旧 RTL 缺陷：关闭碰撞提交路径，half_event 不再排除末位同拍",
+      "生成时刻": "2026-12-10T00:40:00.183+08:00",
+      "耗时毫秒": 282.0,
+      "编译返回码": 0,
+      "仿真返回码": 0,
+      "摘要": {
+        "测试台失败": 2,
+        "半截脉冲": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "末态标志": "01",
+        "末态数据": "33"
+      },
+      "CHK失败项": [
+        "NEG-COLLISION-complete-no-half-event",
+        "COLLISION-final-byte-committed"
+      ],
+      "关键红行": [
+        "MARK COLLISION gear=0 val=B5 beat=2549 hp_delta=1 fl_after=01 data=33 busy=0 miso=0 result=FAIL",
+        "MARK CHK item=NEG-COLLISION-complete-no-half-event result=FAIL beat=2549 fl=01 busy=0 miso=0"
+      ],
+      "红态可区分": true,
+      "证据文件": [
+        "run.log",
+        "mutation.diff",
+        "compile.log",
+        "meta.json"
+      ]
+    }
+  ]
+}

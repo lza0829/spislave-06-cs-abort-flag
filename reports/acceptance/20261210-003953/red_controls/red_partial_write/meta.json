@@ -1,0 +1,35 @@
+{
+  "编号": "red_partial_write",
+  "标题": "半截字节改写墙面格：未凑满 8 位也提交",
+  "缺陷": "数据位移位的未满位分支额外提交 sample_byte 进寄存器",
+  "生成时刻": "2026-12-10T00:39:59.770+08:00",
+  "耗时毫秒": 270.4,
+  "编译返回码": 0,
+  "仿真返回码": 0,
+  "摘要": {
+    "测试台失败": 4,
+    "半截脉冲": [
+      2,
+      1,
+      0,
+      0
+    ],
+    "末态标志": "01",
+    "末态数据": "B5"
+  },
+  "CHK失败项": [
+    "B04-id-protect-flag",
+    "NEG-G0-S2-partial-byte-no-write",
+    "NEG-G1-S2-partial-byte-no-write"
+  ],
+  "关键红行": [
+    "MARK CHK item=NEG-G0-S2-partial-byte-no-write result=FAIL beat=1117 fl=01 busy=0 miso=0"
+  ],
+  "红态可区分": true,
+  "证据文件": [
+    "run.log",
+    "mutation.diff",
+    "compile.log",
+    "meta.json"
+  ]
+}

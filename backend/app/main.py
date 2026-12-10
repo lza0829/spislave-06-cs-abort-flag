@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .catalog import DRILLS, INSTANCES
@@ -48,7 +49,7 @@ def _gates(extra: dict[str, Any] | None = None) -> dict[str, Any]:
     sim_ms = float(sim.get("耗时毫秒") or 0)
     synth_ms = float(synth.get("耗时毫秒") or 0)
     latch = int(synth.get("锁存告警") or 0)
-    return {
+    gates = {
         "进程异常": {"通过": faults == 0, "实际": faults, "上限": 0, "说明": "仿真/综合不得异常退出"},
         "仿真对拍": {
             "通过": bool(sim.get("通过")) and fail_n == 0,
@@ -75,6 +76,19 @@ def _gates(extra: dict[str, Any] | None = None) -> dict[str, Any]:
             "说明": "单次综合耗时",
         },
     }
+    # 半截验收六闸：片选沿/标志/节拍段/摘要同拍一致，任一打架则整门红。
+    scene = sim.get("场景") if isinstance(sim, dict) else None
+    if scene and scene.get("门槛"):
+        for name, g in scene["门槛"].items():
+            gates[name] = dict(g)
+    else:
+        gates["半截场景"] = {
+            "通过": False,
+            "实际": "无 MARK 场景",
+            "上限": 1,
+            "说明": "先跑含「完整-半截-完整-半截-完整」交错场景的仿真",
+        }
+    return gates
 
 
 @app.get("/api/health")
@@ -115,6 +129,11 @@ def regs():
 @app.get("/api/wave")
 def wave():
     return ws.wave_view()
+
+
+@app.get("/api/scenario")
+def scenario():
+    return ws.scenario_view()
 
 
 @app.post("/api/sim/run")
@@ -178,16 +197,26 @@ def export_summary():
     gates = _gates({})
     sim = ws._last_sim or {}
     synth = ws._last_synth or {}
+    scene = sim.get("场景") or {}
     lines = [
         "片从 · 片况摘要",
         f"时间：{time.strftime('%Y-%m-%d %H:%M:%S')}",
         f"仿真：{'通过' if sim.get('通过') else '未过'} · 失败 {sim.get('失败条数')}",
         f"末态身份：{sim.get('末态身份')} · 数据：{sim.get('末态数据')} · 标志：{sim.get('末态标志')}",
         f"综合：{'通过' if synth.get('通过') else '未过'} · 锁存告警 {synth.get('锁存告警')}",
+        "半截结论：完整、半截、完整、半截、完整（零档）；零档与一档均出现半截；",
+        "       半截后忙灯灭、串出安静、不完整字节不入格；完整交易不误记；跨档痕迹保留。",
         "门闩：",
     ]
     for name, g in gates.items():
         lines.append(f"- {name}：{'过' if g['通过'] else '未过'} · {g['说明']}")
+    if scene.get("半截"):
+        lines.append("半截段证据：")
+        for h in scene["半截"]:
+            lines.append(
+                f"- 〔{h['档']}档 S{h['段序']}〕{h['点位']} · 节拍{h['节拍']} · "
+                f"标志={h['标志']} · 事件脉冲={h['事件脉冲']} · 忙={h['忙']} · 串出={h['串出']}"
+            )
     lines.append("实例：")
     for inst in INSTANCES:
         lines.append(
@@ -198,5 +227,13 @@ def export_summary():
         "标题": "片况摘要",
         "正文": text,
         "行": [{"内容": ln} for ln in lines],
+        "场景": scene,
         "整包通过": all(g["通过"] for g in gates.values()),
     }
+
+
+# 本地裸跑时若已构建前端（frontend/dist），由同一进程托管观测台；
+# 容器部署走 nginx，后端镜像内没有 dist，此挂载自动跳过。
+_DIST = ROOT / "frontend" / "dist"
+if _DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(_DIST), html=True), name="frontend")

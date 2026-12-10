@@ -1,0 +1,20 @@
+--- rtl/spi_slave.v (fixed)
++++ mutation:red_collision
+@@ -57,7 +57,7 @@
+     wire data_last_sample = sample_edge && (bit_cnt == 3'd7) && (state == ST_DATA);
+     // 进行中（命令/数据未走完）片选抬起，且不是“末位同拍完整收口”：半截事件。
+     // 该脉冲与标志置位、线态片选沿、节拍段落在同一 clk 拍成立，供对拍闸核对。
+-    wire half_event = cs_rise && !data_last_sample && (state != ST_IDLE);
++    wire half_event = cs_rise && (state != ST_IDLE); // MUT old-collision
+ 
+     assign reg_id     = regs[0];
+     assign reg_status = regs[1];
+@@ -93,7 +93,7 @@
+             cs_q <= cs_n;
+ 
+             if (cs_rise) begin
+-                if (data_last_sample) begin
++                if (1'b0 && data_last_sample) begin // MUT no collision commit
+                     // 末位采样与片选抬起同拍：按完整交易提交，不得记半截、不得丢写。
+                     if (is_write) begin
+                         if (addr == 7'd0 || addr >= REG_N) begin

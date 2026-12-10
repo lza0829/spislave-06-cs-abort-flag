@@ -1,0 +1,12 @@
+--- rtl/spi_slave.v (fixed)
++++ mutation:red_partial_write
+@@ -160,6 +160,9 @@
+                             end
+                         end else begin
+                             bit_cnt <= bit_cnt + 3'd1;
++                            // MUT-PARTIAL: 未凑满字节也把当前移位值写进数据格
++                            if (state == ST_DATA && is_write)
++                                regs[write_idx] <= sample_byte;
+                         end
+                     end
+ 

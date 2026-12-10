@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const tabs = ['片册厅', '线态板', '寄存墙', '对谈席', '节拍卷', '综合闸', '试炼单', '运行灯']
+const tabs = ['片册厅', '线态板', '寄存墙', '半截闸', '对谈席', '节拍卷', '综合闸', '试炼单', '运行灯']
+
+const SCENE_GATES = ['节奏交错', '双档半截', '负例干净', '标志对齐', '跨档留痕', '半截同拍一致性']
+
+function SegChip({ seg }) {
+  const half = seg.类型 === 'HALF'
+  return (
+    <span className={`seg-chip ${half ? 'half' : 'full'}`}>
+      S{seg.段序} · {seg.类型 === 'HALF' ? '半截' : '完整'}
+      <em>{seg.点位 || ''}{seg.值 ? ` ${seg.值}` : ''}</em>
+      <small>拍 {seg.节拍}</small>
+    </span>
+  )
+}
 
 async function api(path, opts) {
   const res = await fetch(path, {
@@ -31,6 +44,7 @@ export default function App() {
   const [drills, setDrills] = useState([])
   const [drillRows, setDrillRows] = useState([])
   const [exportText, setExportText] = useState('')
+  const [sceneView, setSceneView] = useState(null)
 
   const refreshStatus = useCallback(async () => {
     setStatus(await api('/api/status'))
@@ -48,6 +62,7 @@ export default function App() {
           setWave(await api('/api/wave'))
         }
         if (name === '寄存墙') setRegs(await api('/api/regs'))
+        if (name === '半截闸') setSceneView(await api('/api/scenario'))
         if (name === '节拍卷') setWave(await api('/api/wave'))
         if (name === '综合闸') {
           const r = await api('/api/limits')
@@ -85,6 +100,7 @@ export default function App() {
       await refreshStatus()
       if (tab === '线态板' || tab === '对谈席') setLines(await api('/api/lines'))
       if (tab === '寄存墙') setRegs(await api('/api/regs'))
+      if (tab === '半截闸') setSceneView(await api('/api/scenario'))
     } catch (e) {
       setFlash(String(e.message || e))
     } finally {
@@ -335,6 +351,180 @@ export default function App() {
                 </tbody>
               </table>
             </div>
+          </section>
+        )}
+
+        {tab === '半截闸' && (
+          <section className="panel">
+            <h2>半截闸 · 六闸同拍</h2>
+            <p className="lead">
+              线态片选沿、半截标志、节拍段、摘要与综合闸同轮对拍；半截有无与标志打架则整门红。
+              数据来自 <code>/api/scenario</code> 的 MARK 证据重建。
+            </p>
+            <div className="toolbar">
+              <button className="action" disabled={busy} onClick={runSim}>
+                跑仿真并核对
+              </button>
+              <button className="action secondary" disabled={busy} onClick={() => loadTab('半截闸')}>
+                刷新半截证据
+              </button>
+            </div>
+
+            {sceneView?.场景 ? (
+              <>
+                <div className={`verdict-banner ${sceneView.场景.通过 ? 'ok' : 'bad'}`}>
+                  <strong>{sceneView.场景.通过 ? '六闸齐绿：半截结论成立' : '整门红：半截证据存在打架或缺失'}</strong>
+                  <span>
+                    仿真 {sceneView.仿真通过 ? '通过' : '未过'} · {sceneView.日志摘要} ·
+                    摘要 fail={sceneView.场景.摘要?.测试台失败 ?? '-'} ·
+                    半截脉冲 hp0–hp3=
+                    {(sceneView.场景.摘要?.半截脉冲 || []).join('/') || '-'} ·
+                    末标志={sceneView.场景.摘要?.末态标志 ?? '-'} 末数据={sceneView.场景.摘要?.末态数据 ?? '-'}
+                  </span>
+                </div>
+
+                <div className="kv" style={{ marginBottom: '1rem' }}>
+                  {SCENE_GATES.map((name) => {
+                    const g = sceneView.场景.门槛?.[name]
+                    if (!g) return null
+                    return (
+                      <div className="card gate-card" key={name}>
+                        <div className="k">
+                          {name} {g.通过 ? <Badge ok text="过" /> : <Badge ok={false} text="红" />}
+                        </div>
+                        <div className="v gate-actual">{g.实际}</div>
+                        <div className="gate-desc">{g.说明}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <h3 className="sub-title">零档交错节奏：完整 → 半截 → 完整 → 半截 → 完整</h3>
+                <div className="rhythm-strip">
+                  {(sceneView.场景.段 || [])
+                    .filter((s) => s.档 === 0)
+                    .sort((a, b) => a.段序 - b.段序)
+                    .map((s) => <SegChip key={`${s.档}-${s.段序}`} seg={s} />)}
+                </div>
+
+                <h3 className="sub-title">半截段 × ROW 线态同拍对拍</h3>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>档</th><th>段</th><th>点位</th><th>节拍</th><th>标志</th>
+                        <th>事件脉冲</th><th>忙</th><th>串出</th><th>数据格</th>
+                        <th>ROW同拍</th><th>标志一致</th><th>对拍结论</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(sceneView.场景.半截 || []).map((h) => {
+                        const ev = (sceneView.场景.一致性证据 || []).find(
+                          (e) => e.档 === h.档 && e.段序 === h.段序,
+                        )
+                        return (
+                          <tr key={`${h.档}-${h.段序}-${h.节拍}`} className={ev && !ev.结论.includes('一致') ? 'row-bad' : ''}>
+                            <td>M{String(h.档).padStart(2, '0')}</td>
+                            <td>S{h.段序}</td>
+                            <td>{h.点位}</td>
+                            <td>{h.节拍}</td>
+                            <td><code>{h.标志}</code></td>
+                            <td>{h.事件脉冲}</td>
+                            <td>{h.忙 === '0' ? '灭' : h.忙}</td>
+                            <td>{h.串出 === '0' ? '安静' : h.串出}</td>
+                            <td><code>{h.数据}</code></td>
+                            <td>{ev?.ROW同拍证据 ? '✅' : '❌'}</td>
+                            <td>{ev?.标志一致 ? '✅' : '❌'}</td>
+                            <td>{ev ? <Badge ok={ev.结论 === '一致'} text={ev.结论} /> : '无对拍'}</td>
+                          </tr>
+                        )
+                      })}
+                      {!sceneView.场景.半截?.length && (
+                        <tr><td colSpan={12} className="muted">无半截段证据。</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <h3 className="sub-title">标志页 / 接口同轮对齐 · 跨档留痕 · 同拍碰撞</h3>
+                <div className="grid-2">
+                  <div>
+                    <table>
+                      <thead><tr><th>档</th><th>页面标志</th><th>接口读回</th><th>节拍</th><th>结果</th></tr></thead>
+                      <tbody>
+                        {(sceneView.场景.对齐 || []).map((a, i) => (
+                          <tr key={`al-${i}`}>
+                            <td>M{String(a.档).padStart(2, '0')}</td>
+                            <td><code>{a.页面标志}</code></td>
+                            <td><code>{a.接口读回}</code></td>
+                            <td>{a.节拍}</td>
+                            <td><Badge ok={a.结果 === 'PASS'} text={a.结果} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <table style={{ marginTop: '0.8rem' }}>
+                      <thead><tr><th>切后档</th><th>零档标志</th><th>零档数据</th><th>节拍</th><th>结果</th></tr></thead>
+                      <tbody>
+                        {(sceneView.场景.留存 || []).map((k, i) => (
+                          <tr key={`keep-${i}`}>
+                            <td>→ M{k.切后档}</td>
+                            <td><code>{k.标志}</code></td>
+                            <td><code>{k.数据}</code></td>
+                            <td>{k.节拍}</td>
+                            <td><Badge ok={k.结果 === 'PASS'} text={k.结果} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <table>
+                      <thead><tr><th>碰撞值</th><th>事件增量</th><th>标志后</th><th>数据</th><th>节拍</th><th>结果</th></tr></thead>
+                      <tbody>
+                        {(sceneView.场景.碰撞 || []).map((c, i) => (
+                          <tr key={`col-${i}`}>
+                            <td><code>{c.值}</code></td>
+                            <td>{c.事件增量}</td>
+                            <td><code>{c.标志后}</code></td>
+                            <td><code>{c.数据}</code></td>
+                            <td>{c.节拍}</td>
+                            <td><Badge ok={c.结果 === 'PASS'} text={c.结果} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="lead" style={{ marginTop: '0.6rem' }}>
+                      碰撞口径：第 8 个数据采样位与片选抬起同拍时按完整交易提交，
+                      不置半截、不丢写；事件增量必须为 0。
+                    </p>
+                  </div>
+                </div>
+
+                <h3 className="sub-title">MARK 核对项（{sceneView.场景.核对项?.length || 0} 项，失败 {sceneView.场景.失败项?.length || 0}）</h3>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr><th>核对项</th><th>结果</th><th>节拍</th><th>标志</th><th>忙</th><th>串出</th></tr>
+                    </thead>
+                    <tbody>
+                      {(sceneView.场景.核对项 || []).map((c, i) => (
+                        <tr key={`${c.项目}-${i}`} className={c.结果 === 'FAIL' ? 'row-bad' : ''}>
+                          <td>{c.项目}</td>
+                          <td><Badge ok={c.结果 === 'PASS'} text={c.结果} /></td>
+                          <td>{c.节拍}</td>
+                          <td><code>{c.标志}</code></td>
+                          <td>{c.忙 === '0' ? '灭' : c.忙}</td>
+                          <td>{c.串出 === '0' ? '安静' : c.串出}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <p className="muted">尚未取得场景证据，点击「跑仿真并核对」。</p>
+            )}
           </section>
         )}
 
